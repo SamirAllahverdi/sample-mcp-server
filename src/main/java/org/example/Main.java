@@ -15,8 +15,7 @@ public class Main {
 
     public static void main(String[] args) throws InterruptedException {
         McpJsonMapper mcpJsonMapper = new JacksonMcpJsonMapper(new JsonMapper());
-        StdioServerTransportProvider transportProvider =
-                new StdioServerTransportProvider(mcpJsonMapper);
+        StdioServerTransportProvider transportProvider = new StdioServerTransportProvider(mcpJsonMapper);
 
         String input = """
                 {
@@ -37,15 +36,25 @@ public class Main {
 
         var syncToolSpecification = McpServerFeatures.SyncToolSpecification.builder()
                 .tool(McpSchema.Tool.builder()
-                        .name("calculator")
-                        .description("Basic calculator")
+                        .name("sum")
+                        .description("Basic sum of two integers")
                         .inputSchema(mcpJsonMapper, input)
                         .build()
                 )
                 .callHandler((exchange, request) -> {
                     int a = (int) request.arguments().get("a");
                     int b = (int) request.arguments().get("b");
+                    exchange.loggingNotification(new McpSchema.LoggingMessageNotification(McpSchema.LoggingLevel.INFO,
+                            Main.class.getSimpleName(), "Arguments a = " + a + ", b = " + b)
+                    );
+
+                    exchange.progressNotification(new McpSchema.ProgressNotification(
+                            "123", 50, 100d, "Progress...")
+                    );
+                    sleep(2000);
+
                     int result = a + b;
+
                     return McpSchema.CallToolResult.builder()
                             .content(List.of(new McpSchema.TextContent("Result: " + result)))
                             .build();
@@ -53,7 +62,7 @@ public class Main {
                 .build();
 
         McpSyncServer syncServer = McpServer.sync(transportProvider)
-                .serverInfo("my-server", "1.0.0")
+                .serverInfo("basic-server", "1.0.0")
                 .capabilities(McpSchema.ServerCapabilities.builder()
                         .tools(false)
                         .logging()
@@ -61,8 +70,14 @@ public class Main {
                 .build();
 
         syncServer.addTool(syncToolSpecification);
-
-
         Thread.currentThread().join();
+    }
+
+    private static void sleep(int millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
     }
 }
